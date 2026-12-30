@@ -1078,6 +1078,10 @@ textarea {
   max-width: 210mm;
 }
 
+.print-preview-wrap.format-a4_landscape {
+  max-width: 297mm;
+}
+
 .print-preview-wrap.format-80mm {
   max-width: 80mm;
   padding: 10px;
@@ -1116,4 +1120,13 @@ textarea {
   .no-print {
     display: none !important;
   }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
 }

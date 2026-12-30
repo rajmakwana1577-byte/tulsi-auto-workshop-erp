@@ -1,17 +1,13 @@
-import React, { useState } from 'react';
-import { Printer, Share2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, Loader2, Printer, Share2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useApp } from '../../contexts/AppContext';
-import type { Invoice, JobCard, PaymentRecord, PrinterFormat, Purchase } from '../../types/erp';
-import { buildWhatsAppUrl, formatCurrencyStrict, formatDateDDMMYYYY, formatNumberIN } from '../../utils/format';
+import type { PrinterFormat } from '../../types/erp';
+import { formatCurrencyStrict, formatDateDDMMYYYY, formatNumberIN } from '../../utils/format';
+import type { PrintDocData } from '../../utils/pdfService';
+import { usePdfExport } from '../../utils/usePdfExport';
 
-export type PrintDocData =
-  | { kind: 'invoice'; data: Invoice; isEstimate?: boolean }
-  | { kind: 'job_card'; data: JobCard; isDeliveryNote?: boolean }
-  | { kind: 'receipt'; data: PaymentRecord }
-  | { kind: 'purchase'; data: Purchase }
-  | { kind: 'ledger'; title: string; subtitle: string; rows: { date: string; ref: string; desc: string; debit: number; credit: number; balance: number }[] }
-  | { kind: 'table'; title: string; subtitle: string; headers: string[]; rows: string[][] };
+export type { PrintDocData };
 
 interface PrintModalProps {
   open: boolean;
@@ -19,9 +15,26 @@ interface PrintModalProps {
   doc: PrintDocData | null;
 }
 
+const FORMAT_OPTIONS: { id: PrinterFormat; label: string }[] = [
+  { id: 'a4', label: 'A4' },
+  { id: 'a4_landscape', label: 'A4 Landscape' },
+  { id: '80mm', label: '80MM' },
+  { id: '58mm', label: '58MM' },
+];
+
 export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) => {
-  const { settings, notify } = useApp();
+  const { settings } = useApp();
+  const { exporting, downloadPdf, sharePdf } = usePdfExport();
   const [format, setFormat] = useState<PrinterFormat>(settings.defaultPrinterFormat || 'a4');
+
+  useEffect(() => {
+    if (!doc) return;
+    if (doc.kind === 'table' && (doc.preferLandscape || doc.headers.length >= 7)) {
+      setFormat('a4_landscape');
+    } else {
+      setFormat(settings.defaultPrinterFormat || 'a4');
+    }
+  }, [doc, settings.defaultPrinterFormat]);
 
   if (!doc) return null;
 
@@ -29,20 +42,6 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
 
   const handlePrint = () => {
     window.print();
-  };
-
-  const handleWhatsAppShare = () => {
-    if (doc.kind === 'invoice') {
-      const inv = doc.data;
-      const msg = `${settings.shopNameGu}\nબિલ નં.: ${inv.id}\nતારીખ: ${formatDateDDMMYYYY(inv.date)}\nગ્રાહક: ${inv.customerName}${inv.vehicleNumber ? `\nવાહન: ${inv.vehicleNumber}` : ''}\nકુલ રકમ: ${formatCurrencyStrict(inv.grandTotalPaise)}\nમળેલ રકમ: ${formatCurrencyStrict(inv.paidPaise)}\nબાકી રકમ: ${formatCurrencyStrict(inv.duePaise)}\nઆભાર!`;
-      window.open(buildWhatsAppUrl(inv.customerMobile || '', msg), '_blank', 'noopener');
-    } else if (doc.kind === 'receipt') {
-      const p = doc.data;
-      const msg = `${settings.shopNameGu}\nરસીદ નં.: ${p.id}\nતારીખ: ${formatDateDDMMYYYY(p.date)}\nપાર્ટી: ${p.partyName}\nરકમ: ${formatCurrencyStrict(p.amountPaise)}\nપદ્ધતિ: ${p.paymentMode}\nઆભાર!`;
-      window.open(buildWhatsAppUrl('', msg), '_blank', 'noopener');
-    } else {
-      notify('પ્રિન્ટ / Save as PDF કરીને ફાઇલ શેર કરો.', 'info');
-    }
   };
 
   const headerBlock = (docTitle: string) => (
@@ -60,21 +59,19 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexDirection: isThermal ? 'column' : 'row' }}>
-        {!isThermal && (
-          <img
-            src={settings.logoDataUrl || './logo.png'}
-            alt="Logo"
-            style={{ width: 52, height: 52, borderRadius: 10, objectFit: 'cover' }}
-          />
-        )}
+        <img
+          src={settings.logoDataUrl || './logo.png'}
+          alt="Logo"
+          style={{ width: isThermal ? 36 : 52, height: isThermal ? 36 : 52, borderRadius: 10, objectFit: 'cover' }}
+        />
         <div>
           <div style={{ fontSize: isThermal ? '14px' : '20px', fontWeight: 800, color: '#111827' }}>
             {settings.shopNameGu || 'તુલસી ઓટો એન્ડ પાર્ટ'}
           </div>
           <div style={{ fontSize: isThermal ? '10px' : '12px', color: '#f97316', fontWeight: 700 }}>
-            રિક્ષા અને બાઈક રિપેરિંગ તથા સ્પેરપાર્ટ્સ
+            {settings.taglineGu || 'રિક્ષા અને બાઈક રિપેરિંગ તથા સ્પેરપાર્ટ્સ'}
           </div>
-          {settings.address && (
+          {(settings.address || settings.city) && (
             <div style={{ fontSize: isThermal ? '9px' : '11px', color: '#475569' }}>
               {settings.address} {settings.city}
             </div>
@@ -116,34 +113,46 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
     <Modal
       open={open}
       onClose={onClose}
-      title="દસ્તાવેજ પ્રિવ્યૂ અને પ્રિન્ટ / PDF"
+      title="દસ્તાવેજ પ્રિવ્યૂ"
       size="xl"
       footer={
         <>
-          <div style={{ display: 'flex', gap: 6, marginRight: 'auto' }}>
-            {(['a4', '80mm', '58mm'] as PrinterFormat[]).map((f) => (
+          <div style={{ display: 'flex', gap: 5, marginRight: 'auto', flexWrap: 'wrap' }}>
+            {FORMAT_OPTIONS.map((opt) => (
               <button
-                key={f}
+                key={opt.id}
                 type="button"
-                className={`btn btn-sm ${format === f ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setFormat(f)}
+                className={`btn btn-sm ${format === opt.id ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setFormat(opt.id)}
               >
-                {f.toUpperCase()}
+                {opt.label}
               </button>
             ))}
           </div>
-          {(doc.kind === 'invoice' || doc.kind === 'receipt') && (
-            <button type="button" className="btn btn-success-ghost btn-sm" onClick={handleWhatsAppShare}>
-              <Share2 size={15} />
-              WhatsApp
-            </button>
-          )}
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            બંધ કરો
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            disabled={exporting}
+            onClick={() => downloadPdf(doc, format)}
+          >
+            {exporting ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+            {exporting ? 'PDF તૈયાર થઈ રહી છે...' : '📥 PDF ડાઉનલોડ'}
           </button>
-          <button type="button" className="btn btn-primary" onClick={handlePrint}>
-            <Printer size={16} />
-            પ્રિન્ટ / Save PDF
+          <button
+            type="button"
+            className="btn btn-info-ghost btn-sm"
+            disabled={exporting}
+            onClick={() => sharePdf(doc, format)}
+          >
+            <Share2 size={15} />
+            શેર કરો
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handlePrint}>
+            <Printer size={15} />
+            🖨️ પ્રિન્ટ
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            બંધ કરો
           </button>
         </>
       }
@@ -220,7 +229,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
 
         {doc.kind === 'job_card' && (
           <>
-            {headerBlock(doc.isDeliveryNote ? 'વાહન ડિલિવરી પાવતી' : 'રિપેરિંગ જોબ કાર્ડ')}
+            {headerBlock(doc.isDeliveryNote ? 'વાહન ડિલિવરી પાવતી' : doc.isEstimate ? 'રિપેરિંગનો અંદાજ' : 'રિપેરિંગ જોબ કાર્ડ')}
             <div style={{ display: 'grid', gridTemplateColumns: isThermal ? '1fr' : '1fr 1fr', gap: 8, marginBottom: 10, fontSize: '12px' }}>
               <div><strong>જોબ નં.:</strong> {doc.data.id}</div>
               <div><strong>તારીખ / સમય:</strong> {formatDateDDMMYYYY(doc.data.arrivalDate)} {doc.data.arrivalTime}</div>
@@ -283,7 +292,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
 
         {doc.kind === 'receipt' && (
           <>
-            {headerBlock('ચુકવણી રસીદ')}
+            {headerBlock(doc.data.partyType === 'supplier' ? 'સપ્લાયર ચુકવણી રસીદ' : 'ચુકવણીની રસીદ')}
             <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: 12, fontSize: isThermal ? '11px' : '13px' }}>
               <Row k="રસીદ નંબર" v={doc.data.id} bold />
               <Row k="તારીખ" v={formatDateDDMMYYYY(doc.data.date)} />
@@ -301,7 +310,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
 
         {doc.kind === 'purchase' && (
           <>
-            {headerBlock('ખરીદી નોંધ')}
+            {headerBlock('માલ ખરીદી બિલ')}
             <div style={{ fontSize: '12px', marginBottom: 10 }}>
               <div><strong>ખરીદી નં.:</strong> {doc.data.id} | <strong>તારીખ:</strong> {formatDateDDMMYYYY(doc.data.date)}</div>
               <div><strong>સપ્લાયર:</strong> {doc.data.supplierName} | <strong>બિલ નં.:</strong> {doc.data.supplierBillNumber || '—'}</div>
@@ -328,6 +337,40 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
             </table>
             <div style={{ textAlign: 'right', fontSize: '13px', fontWeight: 800 }}>
               કુલ ખરીદી: {formatCurrencyStrict(doc.data.totalPaise)} | બાકી: {formatCurrencyStrict(doc.data.duePaise)}
+            </div>
+          </>
+        )}
+
+        {doc.kind === 'purchase_return' && (
+          <>
+            {headerBlock('ખરીદી રિટર્ન')}
+            <div style={{ fontSize: '12px', marginBottom: 10 }}>
+              <div><strong>રિટર્ન નં.:</strong> {doc.data.id} | <strong>તારીખ:</strong> {formatDateDDMMYYYY(doc.data.date)}</div>
+              <div><strong>ખરીદી:</strong> {doc.data.purchaseId} | <strong>ક્રેડિટ નોટ:</strong> {doc.data.creditNoteNumber || '—'}</div>
+              <div><strong>કારણ:</strong> {doc.data.reason}</div>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
+              <thead>
+                <tr style={{ background: '#111827', color: '#fff' }}>
+                  <th style={cellStyle}>વસ્તુ</th>
+                  <th style={{ ...cellStyle, textAlign: 'right' }}>જથ્થો</th>
+                  <th style={{ ...cellStyle, textAlign: 'right' }}>ભાવ</th>
+                  <th style={{ ...cellStyle, textAlign: 'right' }}>કુલ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {doc.data.lines.map((l, i) => (
+                  <tr key={i}>
+                    <td style={cellStyle}>{l.itemName}</td>
+                    <td style={{ ...cellStyle, textAlign: 'right' }}>{l.qty} {l.unit}</td>
+                    <td style={{ ...cellStyle, textAlign: 'right' }}>{formatCurrencyStrict(l.ratePaise)}</td>
+                    <td style={{ ...cellStyle, textAlign: 'right' }}>{formatCurrencyStrict(l.totalPaise)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ textAlign: 'right', fontSize: '13px', fontWeight: 800 }}>
+              કુલ રિટર્ન: {formatCurrencyStrict(doc.data.totalPaise)}
             </div>
           </>
         )}
@@ -384,6 +427,15 @@ export const PrintModal: React.FC<PrintModalProps> = ({ open, onClose, doc }) =>
                   </tr>
                 ))}
               </tbody>
+              {doc.footerRow && (
+                <tfoot>
+                  <tr style={{ background: '#fff7ed', fontWeight: 800 }}>
+                    {doc.footerRow.map((val, cIdx) => (
+                      <td key={cIdx} style={{ ...cellStyle, borderTop: '2px solid #f97316', fontWeight: 800 }}>{val}</td>
+                    ))}
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </>
         )}

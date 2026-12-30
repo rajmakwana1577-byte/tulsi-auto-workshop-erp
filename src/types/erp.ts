@@ -62,7 +62,7 @@ export type StockMovementType =
   | 'stock_adjustment'
   | 'warranty_replacement';
 
-export type PrinterFormat = 'a4' | '80mm' | '58mm';
+export type PrinterFormat = 'a4' | 'a4_landscape' | '80mm' | '58mm';
 
 export type PageId =
   | 'dashboard'

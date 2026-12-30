@@ -11,6 +11,7 @@ import {
   PackageCheck,
   Trash2,
   Camera,
+  Download,
 } from 'lucide-react';
 import { getDB, nextSequentialId } from '../db/database';
 import {
@@ -20,6 +21,7 @@ import {
   reserveJobCardPart,
 } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import { JOB_STATUSES } from '../data/catalogs';
 import type {
   Customer,
@@ -100,6 +102,7 @@ export const JobCardsPage: React.FC = () => {
     setPendingInvoiceId,
     setActivePage,
   } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [jobs, setJobs] = useState<JobCard[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -580,7 +583,10 @@ export const JobCardsPage: React.FC = () => {
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
-                        <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'job_card', data: j })} title="જોબ કાર્ડ પ્રિન્ટ">
+                        <button type="button" className="btn-icon" disabled={exporting} onClick={() => downloadPdf({ kind: 'job_card', data: j })} title="📥 PDF ડાઉનલોડ">
+                          <Download size={15} color="var(--success)" />
+                        </button>
+                        <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'job_card', data: j })} title="જોબ કાર્ડ પ્રિવ્યૂ / પ્રિન્ટ">
                           <Printer size={15} />
                         </button>
                         <button type="button" className="btn-icon" onClick={() => openEdit(j)} title="ખોલો / ફેરફાર">
@@ -609,16 +615,33 @@ export const JobCardsPage: React.FC = () => {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => setPrintDoc({ kind: 'job_card', data: { ...(draft as JobCard), id: editingJob.id } })}
+                  disabled={exporting}
+                  onClick={() => downloadPdf({ kind: 'job_card', data: { ...(draft as JobCard), id: editingJob.id } })}
                 >
-                  <Printer size={15} /> જોબ પ્રિન્ટ
+                  <Download size={14} /> જોબ PDF
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => setPrintDoc({ kind: 'job_card', data: { ...(draft as JobCard), id: editingJob.id }, isDeliveryNote: true })}
+                  disabled={exporting}
+                  onClick={() => downloadPdf({ kind: 'job_card', data: { ...(draft as JobCard), id: editingJob.id }, isEstimate: true })}
                 >
-                  <Printer size={15} /> ડિલિવરી પાવતી
+                  <Download size={14} /> અંદાજ PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={exporting}
+                  onClick={() => downloadPdf({ kind: 'job_card', data: { ...(draft as JobCard), id: editingJob.id }, isDeliveryNote: true })}
+                >
+                  <Download size={14} /> ડિલિવરી PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setPrintDoc({ kind: 'job_card', data: { ...(draft as JobCard), id: editingJob.id } })}
+                >
+                  <Printer size={14} /> પ્રિવ્યૂ / પ્રિન્ટ
                 </button>
               </>
             )}

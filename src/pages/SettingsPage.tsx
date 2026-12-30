@@ -141,7 +141,8 @@ export const SettingsPage: React.FC = () => {
           <div className="field">
             <label>ડિફોલ્ટ પ્રિન્ટર ફોર્મેટ</label>
             <select className="select" value={form.defaultPrinterFormat} onChange={(e) => setForm({ ...form, defaultPrinterFormat: e.target.value as PrinterFormat })}>
-              <option value="a4">A4 PDF</option>
+              <option value="a4">A4 PDF (Portrait)</option>
+              <option value="a4_landscape">A4 Landscape</option>
               <option value="80mm">80mm થર્મલ રસીદ</option>
               <option value="58mm">58mm થર્મલ રસીદ</option>
             </select>

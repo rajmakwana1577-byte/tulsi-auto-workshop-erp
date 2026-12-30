@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ShoppingBag, Plus, Search, Printer, RotateCcw, Trash2 } from 'lucide-react';
+import { ShoppingBag, Plus, Search, Printer, RotateCcw, Trash2, Download } from 'lucide-react';
 import { getDB, nextSequentialId } from '../db/database';
 import { confirmPurchase, createPurchaseReturn } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import { PAYMENT_MODES } from '../data/catalogs';
 import type { InventoryItem, PaymentMode, Purchase, PurchaseLine, PurchaseReturn, Supplier } from '../types/erp';
 import {
@@ -21,6 +22,7 @@ import { PrintModal, type PrintDocData } from '../components/print/PrintDocument
 
 export const PurchasesPage: React.FC = () => {
   const { settings, privacyMode, dataVersion, bumpDataVersion, notify } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
@@ -251,7 +253,8 @@ export const PurchasesPage: React.FC = () => {
                   <td className="text-right num" style={{ color: p.duePaise > 0 ? 'var(--warning)' : 'var(--success)' }}>{formatCurrencyStrict(p.duePaise, privacyMode)}</td>
                   <td>
                     <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
-                      <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'purchase', data: p })} title="પ્રિન્ટ"><Printer size={15} /></button>
+                      <button type="button" className="btn-icon" disabled={exporting} onClick={() => downloadPdf({ kind: 'purchase', data: p })} title="📥 PDF ડાઉનલોડ"><Download size={15} color="var(--success)" /></button>
+                      <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'purchase', data: p })} title="પ્રિવ્યૂ / પ્રિન્ટ"><Printer size={15} /></button>
                       <button
                         type="button"
                         className="btn-icon"

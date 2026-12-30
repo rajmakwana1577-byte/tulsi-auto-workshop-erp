@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Truck, Plus, Search, Edit3, Trash2, Phone, MessageCircle, Printer, Eye } from 'lucide-react';
+import { Truck, Plus, Search, Edit3, Trash2, Phone, MessageCircle, Printer, Eye, Download } from 'lucide-react';
 import { getDB, nextSequentialId } from '../db/database';
 import { computeSupplierPayableMap } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import type { PaymentRecord, Purchase, PurchaseReturn, Supplier } from '../types/erp';
 import { buildWhatsAppUrl, formatCurrencyStrict, formatDateDDMMYYYY, paiseToInputString, rupeesToPaise } from '../utils/format';
 import { requireNonEmpty, validateGstin, validateMobileField } from '../utils/validation';
@@ -26,6 +27,7 @@ const EMPTY = {
 
 export const SuppliersPage: React.FC = () => {
   const { privacyMode, dataVersion, bumpDataVersion, notify } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -293,17 +295,36 @@ export const SuppliersPage: React.FC = () => {
             <>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-success btn-sm"
+                disabled={exporting}
+                onClick={() =>
+                  downloadPdf({
+                    kind: 'ledger',
+                    title: 'સપ્લાયરનું ખાતું',
+                    subtitle: `${ledgerSupplier.name} (${ledgerSupplier.id})`,
+                    partyId: ledgerSupplier.id,
+                    filePrefix: 'Supplier-Ledger',
+                    rows: buildLedger(ledgerSupplier),
+                  })
+                }
+              >
+                <Download size={15} /> 📥 PDF ડાઉનલોડ
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
                 onClick={() =>
                   setPrintDoc({
                     kind: 'ledger',
                     title: 'સપ્લાયરનું ખાતું',
                     subtitle: `${ledgerSupplier.name} (${ledgerSupplier.id})`,
+                    partyId: ledgerSupplier.id,
+                    filePrefix: 'Supplier-Ledger',
                     rows: buildLedger(ledgerSupplier),
                   })
                 }
               >
-                <Printer size={16} /> પ્રિન્ટ
+                <Printer size={15} /> 🖨️ પ્રિન્ટ
               </button>
               <button type="button" className="btn btn-primary" onClick={() => setLedgerSupplier(null)}>બંધ કરો</button>
             </>

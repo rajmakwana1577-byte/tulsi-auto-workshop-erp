@@ -12,10 +12,12 @@ import {
   Car,
   Wrench,
   FileText,
+  Download,
 } from 'lucide-react';
 import { getDB, nextSequentialId } from '../db/database';
 import { computeCustomerOutstandingMap } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import { CUSTOMER_TYPES } from '../data/catalogs';
 import type { Customer, CustomerType, Invoice, JobCard, PaymentRecord, Vehicle } from '../types/erp';
 import {
@@ -48,6 +50,7 @@ const EMPTY_FORM = {
 
 export const CustomersPage: React.FC = () => {
   const { settings, privacyMode, dataVersion, bumpDataVersion, notify, setActivePage, setPendingJobId } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [jobs, setJobs] = useState<JobCard[]>([]);
@@ -390,18 +393,38 @@ export const CustomersPage: React.FC = () => {
             <>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-success btn-sm"
+                disabled={exporting}
+                onClick={() => {
+                  const rows = buildLedgerRows(detailCustomer);
+                  downloadPdf({
+                    kind: 'ledger',
+                    title: 'ગ્રાહકનું ખાતું',
+                    subtitle: `${detailCustomer.name} (${detailCustomer.id}) • મો.: ${detailCustomer.mobile}`,
+                    partyId: detailCustomer.id,
+                    filePrefix: 'Customer-Ledger',
+                    rows,
+                  });
+                }}
+              >
+                <Download size={15} /> 📥 PDF ડાઉનલોડ
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
                 onClick={() => {
                   const rows = buildLedgerRows(detailCustomer);
                   setPrintDoc({
                     kind: 'ledger',
                     title: 'ગ્રાહકનું ખાતું',
                     subtitle: `${detailCustomer.name} (${detailCustomer.id}) • મો.: ${detailCustomer.mobile}`,
+                    partyId: detailCustomer.id,
+                    filePrefix: 'Customer-Ledger',
                     rows,
                   });
                 }}
               >
-                <Printer size={16} /> ખાતાવહી પ્રિન્ટ
+                <Printer size={15} /> 🖨️ પ્રિન્ટ
               </button>
               <a
                 href={buildWhatsAppUrl(

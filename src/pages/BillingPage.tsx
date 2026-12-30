@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileText, Plus, Search, Printer, RotateCcw, Trash2 } from 'lucide-react';
+import { FileText, Plus, Search, Printer, RotateCcw, Trash2, Download } from 'lucide-react';
 import { getDB, nextSequentialId } from '../db/database';
 import { createSalesReturn, finalizeInvoice } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import { PAYMENT_MODES } from '../data/catalogs';
 import type { Customer, Invoice, InvoiceLine, LabourService, PaymentMode, SalesReturn } from '../types/erp';
 import {
@@ -18,6 +19,7 @@ import { PrintModal, type PrintDocData } from '../components/print/PrintDocument
 
 export const BillingPage: React.FC = () => {
   const { settings, privacyMode, dataVersion, bumpDataVersion, notify, pendingInvoiceId, setPendingInvoiceId } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [services, setServices] = useState<LabourService[]>([]);
@@ -235,7 +237,8 @@ export const BillingPage: React.FC = () => {
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
-                      <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'invoice', data: i })} title="પ્રિન્ટ / PDF"><Printer size={15} /></button>
+                      <button type="button" className="btn-icon" disabled={exporting} onClick={() => downloadPdf({ kind: 'invoice', data: i })} title="📥 PDF ડાઉનલોડ"><Download size={15} color="var(--success)" /></button>
+                      <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'invoice', data: i })} title="પ્રિવ્યૂ / પ્રિન્ટ"><Printer size={15} /></button>
                       {i.lines.some((l) => Boolean(l.itemId)) && (
                         <button
                           type="button"

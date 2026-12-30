@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, ArrowLeftRight, CheckCircle2, AlertTriangle, Printer } from 'lucide-react';
+import { BookOpen, ArrowLeftRight, CheckCircle2, AlertTriangle, Printer, Download } from 'lucide-react';
 import { getDB } from '../db/database';
 import { computeAccountBalances, computeCustomerOutstandingMap, computePnL, computeSupplierPayableMap, recordPayment } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import type { ExpenseRecord, InventoryItem, Invoice, JournalEntry, LedgerAccount, PaymentRecord, SalesReturn } from '../types/erp';
 import { formatCurrencyStrict, formatDateDDMMYYYY, getTodayISO, rupeesToPaiseZero } from '../utils/format';
 import { Modal } from '../components/ui/Modal';
@@ -10,6 +11,7 @@ import { PrintModal, type PrintDocData } from '../components/print/PrintDocument
 
 export const AccountingPage: React.FC = () => {
   const { privacyMode, dataVersion, bumpDataVersion, notify } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [tab, setTab] = useState<'overview' | 'rojmela' | 'journal' | 'pnl'>('overview');
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
@@ -170,35 +172,71 @@ export const AccountingPage: React.FC = () => {
         <div className="card">
           <div className="card-header">
             <h3 style={{ margin: 0 }}>નફા-નુકસાન પત્રક (GST અને ટ્રાન્સફરથી અલગ)</h3>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() =>
-                setPrintDoc({
-                  kind: 'table',
-                  title: 'નફા-નુકસાન પત્રક',
-                  subtitle: `તારીખ: ${formatDateDDMMYYYY(getTodayISO())}`,
-                  headers: ['વિગત', 'રકમ'],
-                  rows: [
-                    ['કુલ વેચાણ (Gross Sales)', formatCurrencyStrict(pnl.grossSalesPaise)],
-                    ['વેચાણ રિટર્ન (Sales Returns)', formatCurrencyStrict(pnl.salesReturnsPaise)],
-                    ['ચોખ્ખું વેચાણ (Net Sales)', formatCurrencyStrict(pnl.netSalesPaise)],
-                    ['રિપેરિંગ મજૂરી આવક', formatCurrencyStrict(pnl.labourRevenuePaise)],
-                    ['વેચેલા માલની પડતર (COGS)', formatCurrencyStrict(pnl.cogsPaise)],
-                    ['કુલ નફો (Gross Profit)', formatCurrencyStrict(pnl.grossProfitPaise)],
-                    ['દુકાન અને પગાર ખર્ચ', formatCurrencyStrict(pnl.operatingExpensesPaise)],
-                    ['ચોખ્ખો નફો (Net Operating Profit)', formatCurrencyStrict(pnl.netOperatingProfitPaise)],
-                    ['GST અલગ રાખેલ', formatCurrencyStrict(pnl.gstCollectedPaise)],
-                    ['મળેલ રોકડ/બેંક આવક', formatCurrencyStrict(pnl.actualCashReceivedPaise)],
-                    ['ગ્રાહક બાકી લેણા', formatCurrencyStrict(receivables)],
-                    ['સપ્લાયર બાકી દેવા', formatCurrencyStrict(payables)],
-                    ['ક્લોઝિંગ સ્ટોક કિંમત', formatCurrencyStrict(closingStockVal)],
-                  ],
-                })
-              }
-            >
-              <Printer size={15} /> પ્રિન્ટ
-            </button>
+            <div className="flex-row">
+              <button
+                type="button"
+                className="btn btn-success btn-sm"
+                disabled={exporting}
+                onClick={() =>
+                  downloadPdf({
+                    kind: 'table',
+                    title: 'નફા-નુકસાન પત્રક',
+                    subtitle: `તારીખ: ${formatDateDDMMYYYY(getTodayISO())}`,
+                    fileSlug: `Profit-Loss-${getTodayISO()}`,
+                    headers: ['વિગત', 'રકમ'],
+                    rightAlignCols: [1],
+                    rows: [
+                      ['કુલ વેચાણ (Gross Sales)', formatCurrencyStrict(pnl.grossSalesPaise)],
+                      ['વેચાણ રિટર્ન (Sales Returns)', formatCurrencyStrict(pnl.salesReturnsPaise)],
+                      ['ચોખ્ખું વેચાણ (Net Sales)', formatCurrencyStrict(pnl.netSalesPaise)],
+                      ['રિપેરિંગ મજૂરી આવક', formatCurrencyStrict(pnl.labourRevenuePaise)],
+                      ['વેચેલા માલની પડતર (COGS)', formatCurrencyStrict(pnl.cogsPaise)],
+                      ['કુલ નફો (Gross Profit)', formatCurrencyStrict(pnl.grossProfitPaise)],
+                      ['દુકાન અને પગાર ખર્ચ', formatCurrencyStrict(pnl.operatingExpensesPaise)],
+                      ['ચોખ્ખો નફો (Net Operating Profit)', formatCurrencyStrict(pnl.netOperatingProfitPaise)],
+                      ['GST અલગ રાખેલ', formatCurrencyStrict(pnl.gstCollectedPaise)],
+                      ['મળેલ રોકડ/બેંક આવક', formatCurrencyStrict(pnl.actualCashReceivedPaise)],
+                      ['ગ્રાહક બાકી લેણા', formatCurrencyStrict(receivables)],
+                      ['સપ્લાયર બાકી દેવા', formatCurrencyStrict(payables)],
+                      ['ક્લોઝિંગ સ્ટોક કિંમત', formatCurrencyStrict(closingStockVal)],
+                    ],
+                  })
+                }
+              >
+                <Download size={15} /> 📥 PDF ડાઉનલોડ
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  setPrintDoc({
+                    kind: 'table',
+                    title: 'નફા-નુકસાન પત્રક',
+                    subtitle: `તારીખ: ${formatDateDDMMYYYY(getTodayISO())}`,
+                    fileSlug: `Profit-Loss-${getTodayISO()}`,
+                    headers: ['વિગત', 'રકમ'],
+                    rightAlignCols: [1],
+                    rows: [
+                      ['કુલ વેચાણ (Gross Sales)', formatCurrencyStrict(pnl.grossSalesPaise)],
+                      ['વેચાણ રિટર્ન (Sales Returns)', formatCurrencyStrict(pnl.salesReturnsPaise)],
+                      ['ચોખ્ખું વેચાણ (Net Sales)', formatCurrencyStrict(pnl.netSalesPaise)],
+                      ['રિપેરિંગ મજૂરી આવક', formatCurrencyStrict(pnl.labourRevenuePaise)],
+                      ['વેચેલા માલની પડતર (COGS)', formatCurrencyStrict(pnl.cogsPaise)],
+                      ['કુલ નફો (Gross Profit)', formatCurrencyStrict(pnl.grossProfitPaise)],
+                      ['દુકાન અને પગાર ખર્ચ', formatCurrencyStrict(pnl.operatingExpensesPaise)],
+                      ['ચોખ્ખો નફો (Net Operating Profit)', formatCurrencyStrict(pnl.netOperatingProfitPaise)],
+                      ['GST અલગ રાખેલ', formatCurrencyStrict(pnl.gstCollectedPaise)],
+                      ['મળેલ રોકડ/બેંક આવક', formatCurrencyStrict(pnl.actualCashReceivedPaise)],
+                      ['ગ્રાહક બાકી લેણા', formatCurrencyStrict(receivables)],
+                      ['સપ્લાયર બાકી દેવા', formatCurrencyStrict(payables)],
+                      ['ક્લોઝિંગ સ્ટોક કિંમત', formatCurrencyStrict(closingStockVal)],
+                    ],
+                  })
+                }
+              >
+                <Printer size={15} /> 🖨️ પ્રિન્ટ
+              </button>
+            </div>
           </div>
           <div className="table-wrap">
             <table className="data-table">

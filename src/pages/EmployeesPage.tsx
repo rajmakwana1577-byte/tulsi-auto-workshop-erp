@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { UserCog, Plus, Edit3, CalendarCheck, Wallet } from 'lucide-react';
+import { UserCog, Plus, Edit3, CalendarCheck, Wallet, Download } from 'lucide-react';
 import { getDB, nextSequentialId } from '../db/database';
 import { paymentModeToAccountId, recordPayment } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import { PAYMENT_MODES } from '../data/catalogs';
 import type { AttendanceRecord, Employee, JobCard, PaymentMode } from '../types/erp';
 import { formatCurrency, formatCurrencyStrict, getTodayISO, paiseToInputString, rupeesToPaise, rupeesToPaiseZero } from '../utils/format';
@@ -10,6 +11,7 @@ import { Modal } from '../components/ui/Modal';
 
 export const EmployeesPage: React.FC = () => {
   const { privacyMode, dataVersion, bumpDataVersion, notify } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [jobs, setJobs] = useState<JobCard[]>([]);
@@ -123,17 +125,44 @@ export const EmployeesPage: React.FC = () => {
           <h1 className="page-title"><UserCog size={22} color="var(--accent)" /> કર્મચારી વ્યવસ્થાપન</h1>
           <p className="page-subtitle">મિકેનિક અને સ્ટાફ, હાજરી, એડવાન્સ, પગાર અને કામગીરી રિપોર્ટ</p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => {
-            setEditing(null);
-            setForm({ name: '', mobile: '', role: 'મિકેનિક', mechanicCategory: '', joinDate: getTodayISO(), monthlySalary: '', dailyWage: '', commissionRate: '', notes: '' });
-            setModalOpen(true);
-          }}
-        >
-          <Plus size={18} /> નવો કર્મચારી
-        </button>
+        <div className="flex-row">
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            disabled={exporting}
+            onClick={() =>
+              downloadPdf({
+                kind: 'table',
+                title: 'કર્મચારી પગાર રિપોર્ટ',
+                subtitle: `કુલ કર્મચારીઓ: ${employees.length}`,
+                fileSlug: `Employee-Salary-${getTodayISO()}`,
+                headers: ['ID', 'નામ', 'હોદ્દો', 'માસિક પગાર', 'એડવાન્સ', 'ચૂકવેલ પગાર'],
+                rightAlignCols: [3, 4, 5],
+                rows: employees.map((e) => [
+                  e.id,
+                  e.name,
+                  e.role,
+                  e.monthlySalaryPaise !== null ? formatCurrencyStrict(e.monthlySalaryPaise) : 'સેટ નથી',
+                  formatCurrencyStrict(e.advanceBalancePaise),
+                  formatCurrencyStrict(e.salaryPaidTotalPaise),
+                ]),
+              })
+            }
+          >
+            <Download size={15} /> 📥 પગાર PDF
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setEditing(null);
+              setForm({ name: '', mobile: '', role: 'મિકેનિક', mechanicCategory: '', joinDate: getTodayISO(), monthlySalary: '', dailyWage: '', commissionRate: '', notes: '' });
+              setModalOpen(true);
+            }}
+          >
+            <Plus size={18} /> નવો કર્મચારી
+          </button>
+        </div>
       </div>
 
       <div className="tabs">

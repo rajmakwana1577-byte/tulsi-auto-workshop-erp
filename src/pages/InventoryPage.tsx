@@ -12,10 +12,12 @@ import {
   CircleDot,
   History,
   AlertTriangle,
+  Download,
 } from 'lucide-react';
 import { getDB, nextSequentialId } from '../db/database';
 import { adjustStock, setOpeningStock } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import { BEARING_BRANDS, INVENTORY_UNITS, OIL_BRANDS, OIL_PACK_SIZES } from '../data/catalogs';
 import type {
   InventoryItem,
@@ -42,6 +44,7 @@ type InvTab = 'all' | 'bike_part' | 'rickshaw_part' | 'oil_lubricant' | 'bearing
 
 export const InventoryPage: React.FC = () => {
   const { privacyMode, dataVersion, bumpDataVersion, notify } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [tab, setTab] = useState<InvTab>('all');
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [services, setServices] = useState<LabourService[]>([]);
@@ -376,6 +379,21 @@ export const InventoryPage: React.FC = () => {
           </p>
         </div>
         <div className="flex-row">
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            disabled={exporting}
+            onClick={() => {
+              const title = tab === 'oil_lubricant' ? 'ઓઈલ સ્ટોક રિપોર્ટ' : tab === 'bearing' ? 'બેરિંગ સ્ટોક રિપોર્ટ' : tab === 'labour' ? 'રિપેરિંગ મજૂરી યાદી' : 'સ્ટોક રિપોર્ટ';
+              const rows = tab === 'labour'
+                ? filteredServices.map((s) => [s.id, s.name, s.category, s.standardRatePaise !== null ? formatCurrencyStrict(s.standardRatePaise) : 'સેટ નથી'])
+                : filteredItems.map((i) => [i.id, i.name, i.brand || '—', i.bearingNumber || i.partNumber || '—', i.isStockConfigured ? `${i.currentQty} ${i.unit}` : 'સેટ નથી', i.sellingRatePaise !== null ? formatCurrencyStrict(i.sellingRatePaise) : 'સેટ નથી']);
+              const headers = tab === 'labour' ? ['ID', 'સેવાનું નામ', 'કેટેગરી', 'ભાવ'] : ['SKU', 'વસ્તુનું નામ', 'બ્રાન્ડ', 'Part No.', 'સ્ટોક', 'વેચાણ ભાવ'];
+              downloadPdf({ kind: 'table', title, subtitle: `કુલ નોંધો: ${rows.length}`, fileSlug: `Inventory-${tab}`, headers, rows, rightAlignCols: tab === 'labour' ? [3] : [4, 5] });
+            }}
+          >
+            <Download size={16} /> 📥 PDF
+          </button>
           <button type="button" className="btn btn-secondary" onClick={() => setScannerOpen(true)}>
             <ScanBarcode size={17} /> સ્કેન
           </button>

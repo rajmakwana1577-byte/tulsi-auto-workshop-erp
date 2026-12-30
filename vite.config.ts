@@ -47,9 +47,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        cacheId: 'tulsi-auto-erp',
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        cacheId: 'tulsi-auto-erp-v2',
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: `${base === './' ? '' : base}index.html`,
         navigateFallbackDenylist: [/^\/api/],
         runtimeCaching: [

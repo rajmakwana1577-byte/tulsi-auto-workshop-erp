@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Wallet, Plus, Printer, MessageCircle, Search } from 'lucide-react';
+import { Wallet, Plus, Printer, MessageCircle, Search, Download } from 'lucide-react';
 import { getDB } from '../db/database';
 import { computeCustomerOutstandingMap, computeSupplierPayableMap, paymentModeToAccountId, recordPayment } from '../db/engine';
 import { useApp } from '../contexts/AppContext';
+import { usePdfExport } from '../utils/usePdfExport';
 import { PAYMENT_MODES } from '../data/catalogs';
 import type { Customer, Invoice, JobCard, PaymentCategory, PaymentMode, PaymentRecord, Purchase, Supplier } from '../types/erp';
 import { buildPaymentReminderMessage, buildWhatsAppUrl, formatCurrencyStrict, formatDateDDMMYYYY, getTodayISO, rupeesToPaiseZero } from '../utils/format';
@@ -11,6 +12,7 @@ import { PrintModal, type PrintDocData } from '../components/print/PrintDocument
 
 export const PaymentsPage: React.FC = () => {
   const { settings, privacyMode, dataVersion, bumpDataVersion, notify } = useApp();
+  const { exporting, downloadPdf } = usePdfExport();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -194,7 +196,10 @@ export const PaymentsPage: React.FC = () => {
                     {p.direction === 'in' ? '+' : '-'}{formatCurrencyStrict(p.amountPaise, privacyMode)}
                   </td>
                   <td className="text-right">
-                    <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'receipt', data: p })}><Printer size={15} /></button>
+                    <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
+                      <button type="button" className="btn-icon" disabled={exporting} onClick={() => downloadPdf({ kind: 'receipt', data: p })} title="📥 PDF ડાઉનલોડ"><Download size={15} color="var(--success)" /></button>
+                      <button type="button" className="btn-icon" onClick={() => setPrintDoc({ kind: 'receipt', data: p })} title="પ્રિવ્યૂ / પ્રિન્ટ"><Printer size={15} /></button>
+                    </div>
                   </td>
                 </tr>
               ))
