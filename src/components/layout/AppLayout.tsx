@@ -159,14 +159,12 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         ))}
 
-        {canInstallPwa && (
-          <div style={{ padding: '12px 6px 0' }}>
-            <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={installPwa}>
-              <Download size={16} />
-              📲 એપ ઇન્સ્ટોલ કરો
-            </button>
-          </div>
-        )}
+        <div style={{ padding: '12px 6px 0' }}>
+          <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={installPwa}>
+            <Download size={16} />
+            {canInstallPwa ? '📲 એપ ઇન્સ્ટોલ કરો' : '📲 એપ ઇન્સ્ટોલ કરો (Android)'}
+          </button>
+        </div>
       </nav>
     </>
   );
